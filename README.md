@@ -10,12 +10,12 @@
 本模板从 `0000-001-AIReady` 派生，内含一个能直接跑通的示范模块 `HistoryExemplum`（域 `exemplum`，
 一页 Aurora 页面、三条示范指令、离线测试含宿主装载冒烟）。新模块不必再去别的模块仓里复制。
 
-1. 建仓：`janus.proj.create name=2026-0xx-History<神名> base=0000-002-ModuleReady`。
+1. 建仓：`janus.proj.create name=2026-0xx-<模块名> base=0000-002-ModuleReady`。
 2. 在新仓主树实例化（机械改名、改身份，跑完脚本删掉自己）：
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\b-Code\New-ModuleFromTemplate.ps1 `
-       -Name History<神名> -Description '<一句话描述>' [-Domain <域>] [-PageTitle <页面标题>]
+       -Name <模块名，可带或不带 History 前缀> -Description '<一句话描述>' [-Domain <域>] [-PageTitle <页面标题>]
    ```
 
    构建、测试通过后把这次实例化提交成一个脚手架提交，让之后的开发工作区只装业务改动。

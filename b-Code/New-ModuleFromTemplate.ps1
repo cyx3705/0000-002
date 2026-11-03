@@ -14,7 +14,7 @@
 
 [CmdletBinding()]
 param(
-    # 模块名，形如 History<神名>。
+    # 模块名：首字母大写的字母数字，可以带或不带 History 前缀（如 HistoryStrenua、Norma）。
     [Parameter(Mandatory = $true)]
     [string]$Name,
 
@@ -38,8 +38,8 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $templateName = 'HistoryExemplum'
 
-if ($Name -cnotmatch '^History[A-Z][A-Za-z0-9]*$') { throw "模块名必须形如 History<神名>：$Name" }
-$god = $Name.Substring('History'.Length)
+if ($Name -cnotmatch '^[A-Z][A-Za-z0-9]*$') { throw "模块名必须是首字母大写的字母数字：$Name" }
+$god = if ($Name -cmatch '^History[A-Z]') { $Name.Substring('History'.Length) } else { $Name }
 if ([string]::IsNullOrWhiteSpace($Domain)) { $Domain = $god.ToLowerInvariant() }
 if ($Domain -cnotmatch '^[a-z][a-z0-9]*$') { throw "指令域只能是小写字母数字：$Domain" }
 if ([string]::IsNullOrWhiteSpace($PageTitle)) { $PageTitle = $god }
@@ -58,9 +58,7 @@ if ([string]::IsNullOrWhiteSpace($Id)) {
 if ($Id -notmatch '^\d{4}-\d{3}$') { throw "项目编号必须形如 2026-035：$Id" }
 
 $projectManifestPath = Join-Path $repoRoot 'project.manifest.json'
-if ((Get-Content -LiteralPath $projectManifestPath -Raw -Encoding UTF8) -notmatch '"isTemplate":\s*true') {
-    throw '本仓已经实例化过（project.manifest.json 的 template.isTemplate 不是 true）'
-}
+# 不看 template.isTemplate：janus.proj.create 建仓时已经把它翻成 false。模板模块目录还在就说明没实例化过。
 if (-not (Test-Path -LiteralPath (Join-Path $repoRoot "b-Code\$templateName"))) {
     throw "找不到模板模块 b-Code\$templateName"
 }

@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using HistoryExemplum;
@@ -154,9 +154,12 @@ static async Task TestHostLoadsPackage()
             File.Copy(from, Path.Combine(package, file));
         }
 
-        WriteChecksums(package);
+        // 宿主 7.0 起只接受 nupkg；只在临时目录构造测试候选，不安装或修改运行区。
+        var archive = Path.Combine(root, ExemplumIdentity.Name + ".nupkg");
+        WriteNugetPackage(package, archive, manifest.GetProperty("version").GetString()!);
 
-        var echo = await Probe(package, ExemplumIdentity.Domain + ".hello.echo text=OneHistory");
+        var echo = await Probe(archive, ExemplumIdentity.Domain + ".hello.echo text=OneHistory");
+        True(echo.GetProperty("data").ValueKind == JsonValueKind.Object, "宿主探针未返回装载数据：" + echo.GetRawText());
         var module = echo.GetProperty("data").GetProperty("module");
         True(module.GetProperty("attached").GetBoolean(),
             "宿主没有接上模块：" + string.Join("；", module.GetProperty("attachFailures").EnumerateArray().Select(item => item.GetString()))
@@ -167,7 +170,7 @@ static async Task TestHostLoadsPackage()
         True(result.GetProperty("success").GetBoolean(), result.GetProperty("message").GetString() ?? "");
         Equal("OneHistory", result.GetProperty("message").GetString());
 
-        var ping = await Probe(package, ExemplumIdentity.Domain + ".hello.ping");
+        var ping = await Probe(archive, ExemplumIdentity.Domain + ".hello.ping");
         True(ping.GetProperty("success").GetBoolean(), ping.GetRawText());
     }
     finally
@@ -214,14 +217,17 @@ static JsonElement ReadManifest(string path)
 }
 
 // 与 eng/Build-*Package.ps1 同一格式：大写十六进制、两个空格、正斜杠路径、无 BOM。
-static void WriteChecksums(string package)
+// 与宿主实际 nupkg 相同：nuspec 与模块有效载荷平铺，不带运行区状态或数据。
+static void WriteNugetPackage(string package, string archive, string version)
 {
-    var lines = Directory.GetFiles(package, "*", SearchOption.AllDirectories)
-        .Where(path => !Path.GetFileName(path).Equals("SHA256SUMS", StringComparison.OrdinalIgnoreCase))
-        .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-        .Select(path => $"{Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)))}  "
-                        + Path.GetRelativePath(package, path).Replace('\\', '/'));
-    File.WriteAllLines(Path.Combine(package, "SHA256SUMS"), lines, new UTF8Encoding(false));
+    File.WriteAllText(Path.Combine(package, ExemplumIdentity.Name + ".nuspec"), $"""
+        <?xml version="1.0" encoding="utf-8"?>
+        <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+          <metadata><id>{ExemplumIdentity.Name}</id><version>{version}</version>
+          <authors>HistoryVulcan</authors><description>{ExemplumIdentity.Name}</description></metadata>
+        </package>
+        """, new UTF8Encoding(false));
+    ZipFile.CreateFromDirectory(package, archive);
 }
 
 static IEnumerable<JsonElement> Descendants(JsonElement element)
